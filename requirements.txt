@@ -1,0 +1,7 @@
+huggingface-hub==0.35.*
+transformers==4.33.*
+omegaconf==2.3.*
+numpy==1.*
+timm==0.9.*
+optuna==4.5.*
+zmq

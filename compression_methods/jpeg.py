@@ -1,0 +1,62 @@
+from helpers.build_command import build_command_jpeg
+import subprocess
+import os
+
+# searches an optimal quality parameter (inverse compression rate) for given settings
+def get_optimal_quality_param(input_path, output_path, **kwargs):
+    highest_quality_possible = 100
+    lowest_quality_possible = 0
+    target_size = 1024
+
+    # binary search for the optimal quality parameter.
+    # If smallest and highest are consecutive numbers stop, else you run into a loop
+    while highest_quality_possible >= lowest_quality_possible and highest_quality_possible - lowest_quality_possible > 1:
+        current_quality = int((highest_quality_possible + lowest_quality_possible) // 2)
+
+        command = build_command_jpeg(input_path, output_path, quality=current_quality, **kwargs)
+        print(command)
+        subprocess.run(command, shell=True, executable="/bin/bash")
+
+        modified_image_size = os.path.getsize(output_path)
+
+        if modified_image_size <= target_size:
+            lowest_quality_possible = current_quality
+        else:
+            current_quality = current_quality - 1
+            highest_quality_possible = current_quality
+
+    if lowest_quality_possible == 0:
+        print("Not compressible!")
+        return None
+    return lowest_quality_possible
+
+def compress_to_jpeg(input_path, output_path, **kwargs):
+    # determine optimized compression ratio for a specific target size
+    optimal_quality = get_optimal_quality_param(input_path, output_path, **kwargs)
+
+    command = build_command_jpeg(input_path, output_path, quality=optimal_quality, **kwargs)
+    print("Final Settings: " + command)
+    subprocess.run(command, shell=True, executable="/bin/bash")
+
+    return
+
+# Evaluate the settings for a dataset of the following structure:
+# - dataset_folder
+# | - folder_per_subject
+# | | - images
+def evaluate_dataset(input_dir, output_dir, **kwargs):
+    if not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+
+    for subfolder in os.listdir(input_dir):
+        subfolder_path = os.path.join(input_dir, subfolder)
+        output_subfolder_path = os.path.join(output_dir, subfolder)
+
+        if not os.path.exists(output_subfolder_path):
+            os.makedirs(output_subfolder_path)
+
+        for filename in os.listdir(subfolder_path):
+            image_path = os.path.join(subfolder_path, filename)
+            compressed_image_path = os.path.join(output_subfolder_path, filename)[:-4] + ".jpg"
+
+            compress_to_jpeg(image_path, compressed_image_path, **kwargs)
